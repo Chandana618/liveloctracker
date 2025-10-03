@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location Tracker</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f8f9fa;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #212529;
+            text-align: center;
+        }
+        .section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        input, button {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        button:hover:not(:disabled) {
+            background: #0056b3;
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #2196F3;
+        }
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        .link-container {
+            margin-top: 10px;
+        }
+        .link-input {
+            width: calc(100% - 80px);
+            margin-right: 5px;
+        }
+        .copy-btn {
+            width: 75px;
+        }
+        .data-item {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            background: #f8f9fa;
+        }
+        .privacy {
+            background: #e9ecef;
+        }
+        ul {
+            padding-left: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Location Tracker</h1>
+        <p style="text-align: center; color: #6c757d;">Create tracking links to capture location data when someone opens them (with consent).</p>
+
+        <div class="grid">
+            <!-- Link Generator Section -->
+            <div class="section">
+                <h2>Create Tracking Link</h2>
+                <p>Generate a unique link that will capture location data when opened.</p>
+                
+                <div style="margin-bottom: 15px;">
+                    <label for="linkName">Link Name (Optional):</label><br>
+                    <input type="text" id="linkName" placeholder="e.g., Customer Survey Link" style="width: 100%;">
+                </div>
+                
+                <div style="display: flex; align-items: center; margin-bottom: 15px;">
+                    <label class="switch">
+                        <input type="checkbox" id="consent">
+                        <span class="slider"></span>
+                    </label>
+                    <span style="margin-left: 10px;">I understand this will request location access from users (required for generation)</span>
+                </div>
+                
+                <button id="generateBtn" disabled>Generate Tracking Link</button>
+                
+                <div id="linkContainer" class="link-container" style="display: none;">
+                    <label>Your Tracking Link:</label><br>
+                    <input type="text" id="trackingLink" class="link-input" readonly>
+                    <button id="copyBtn" class="copy-btn">Copy</button>
+                    <p style="font-size: 14px; color: #6c757d; margin-top: 5px;">
+                        Share this link. When opened, it will request location access.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Test Location Capture -->
+            <div class="section">
+                <h2>Test Location Capture</h2>
+                <p>Simulate what happens when someone opens your tracking link. This will request permission to access your location.</p>
+                <button id="captureBtn" disabled>Test Location Capture</button>
+                <p id="status" style="font-size: 14px; color: #6c757d; margin-top: 10px;"></p>
+            </div>
+        </div>
+
+        <!-- Location Data Display -->
+        <div id="dataSection" class="section" style="display: none;">
+            <h2>Captured Location Data</h2>
+            <p>Data from your tracking links (stored locally in your browser).</p>
+            <div id="dataList"></div>
+            <button id="clearBtn" style="margin-top: 10px;">Clear All Data</button>
+        </div>
+
+        <!-- Privacy Notice -->
+        <div class="section privacy">
+            <h2>Privacy Notice</h2>
+            <p>This demo stores location data only in your browser's local storage. In a production application, you would need to:</p>
+            <ul>
+                <li>Get explicit consent from users before collecting location data</li>
+                <li>Implement proper server-side storage with security measures</li>
+                <li>Comply with privacy regulations like GDPR and CCPA</li>
+                <li>Provide a clear privacy policy explaining data usage</li>
+                <li>Offer data deletion options</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Location Data Interface
+        let locationData = [];
+        let trackingLink = '';
+
+        // Load saved data on load
+        window.addEventListener('load', () => {
+            const savedData = localStorage.getItem('locationData');
+            if (savedData) {
+                locationData = JSON.parse(savedData);
+                displayData();
+                if (locationData.length > 0) {
+                    document.getElementById('dataSection').style.display = 'block';
+                }
+            }
+        });
+
+        // Consent Switch
+        document.getElementById('consent').addEventListener('change', (e) => {
+            const isChecked = e.target.checked;
+            document.getElementById('generateBtn').disabled = !isChecked;
+            document.getElementById('captureBtn').disabled = !isChecked;
+        });
+
+        // Generate Tracking Link
+        document.getElementById('generateBtn').addEventListener('click', () => {
+            const linkName = document.getElementById('linkName').value || 'Track-' + Math.random().toString(36).substring(7);
+            const uniqueId = Math.random().toString(36).substring(2, 10);
+            trackingLink = `${window.location.origin}/track/${uniqueId}?name=${encodeURIComponent(linkName)}`;
+
+            document.getElementById('trackingLink').value = trackingLink;
+            document.getElementById('linkContainer').style.display = 'block';
+
+            // Save links to localStorage (for demo)
+            const savedLinks = JSON.parse(localStorage.getItem('trackingLinks') || '[]');
+            savedLinks.push({ id: uniqueId, name: linkName, link: trackingLink, createdAt: new Date().toISOString() });
+            localStorage.setItem('trackingLinks', JSON.stringify(savedLinks));
+        });
+
+        // Copy to Clipboard
+        document.getElementById('copyBtn').addEventListener('click', () => {
+            navigator.clipboard.writeText(trackingLink).then(() => {
+                alert('Link copied to clipboard!');
+            });
+        });
+
+        // Capture Location (Simulates tracking page)
+        document.getElementById('captureBtn').addEventListener('click', async () => {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = 'Capturing location...';
+            statusEl.style.color = '#007bff';
+
+            if (!navigator.geolocation) {
+                statusEl.textContent = 'Geolocation is not supported by this browser.';
+                statusEl.style.color = '#dc3545';
+                return;
+            }
+
+            try {
+                const position = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    });
+                });
+
+                const newLocation = {
+                    timestamp: Date.now(),
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude,
+                    accuracy: position.coords.accuracy,
+                    deviceInfo: navigator.userAgent.includes('Mobile') ? 'Mobile' : 'Desktop'
+                };
+
+                locationData.push(newLocation);
+                localStorage.setItem('locationData', JSON.stringify(locationData));
+                displayData();
+                document.getElementById('dataSection').style.display = 'block';
+
+                statusEl.textContent = `Location captured: ${newLocation.latitude.toFixed(6)}, ${newLocation.longitude.toFixed(6)}`;
+                statusEl.style.color = '#28a745';
+            } catch (error) {
+                console.error('Error getting location:', error);
+                statusEl.textContent = 'Could not access location. Please check permissions and try again.';
+                statusEl.style.color = '#dc3545';
+            }
+        });
+
+        // Display Data
+        function displayData() {
+            const dataList = document.getElementById('dataList');
+            dataList.innerHTML = '';
+            locationData.forEach((data, index) => {
+                const div = document.createElement('div');
+                div.className = 'data-item';
+                div.innerHTML = `
+                    <div><strong>Coordinates:</strong> ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}</div>
+                    <div><strong>Accuracy:</strong> ±${Math.round(data.accuracy)} meters</div>
+                    <div><strong>Time:</strong> ${new Date(data.timestamp).toLocaleString()}</div>
+                    <div><strong>Device:</strong> ${data.deviceInfo}</div>
+                `;
+                dataList.appendChild(div);
+            });
+        }
+
+        // Clear Data
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            if (confirm('Are you sure you want to clear all location data?')) {
+                localStorage.removeItem('locationData');
+                locationData = [];
+                document.getElementById('dataSection').style.display = 'none';
+                displayData();
+            }
+        });
+
+        // Handle Tracking Links (if opened directly)
+        if (window.location.pathname.startsWith('/track/')) {
+    document.body.innerHTML = `
+        <div style="text-align: center; padding: 50px;">
+            <h1>Thanks for visiting!</h1>
+            <p>To continue, please allow location access:</p>
+            <button id="allowBtn" style="padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                Allow Location & Continue
+            </button>
+        </div>
+    `;
+
+    // Attach handler separately
+    document.getElementById('allowBtn').addEventListener('click', () => {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition((position) => {
+                const data = {
+                    timestamp: Date.now(),
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude,
+                    accuracy: position.coords.accuracy,
+                    deviceInfo: navigator.userAgent
+                };
+                console.log('Location captured:', data);
+                alert('Location captured! Redirecting...');
+                window.location.href = '/'; // back to main page
+            }, () => {
+                alert('Location access denied. Continuing without tracking.');
+                window.location.href = '/';
+            });
+        }
+    });
+}
+
+    </script>
+</body>
+</html>
